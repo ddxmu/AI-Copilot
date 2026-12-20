@@ -1,16 +1,16 @@
 {
-  "version": "0.12.21",
-  "notes": "### 优化：Sky Fantasy 悬浮胶囊吉祥物\n- 胶囊上方原本手绘的云朵 SVG 换成淡蓝云朵＋深色指针的图标（透明 PNG，256×256，随包内置），听写中和执行中的浮动动画保留。\n- 侧栏图标、语音识别链路、模型调用与鼠标键盘自动化逻辑均不变，无需额外配置。",
-  "pubDate": "2026-12-20T18:06:41+08:00",
-  "dmgUrl": "https://github.com/ddxmu/AI-Copilot/releases/download/v0.12.21/AI.Copilot-0.12.21-arm64.dmg",
-  "sha256": "e6ffd8896e9b79ec9bac5fce0d4f63c12eb1e7048358894ff998e7f2ade81104",
-  "patchUrl": "https://github.com/ddxmu/AI-Copilot/releases/download/v0.12.21/AI.Copilot-0.12.21.zip",
-  "patchSha256": "436da9ebca526cc8d499d03dab38d5ef9069c5d5f4cfd6fda35869785adc210e",
+  "version": "0.12.22",
+  "notes": "### 新增：Sky Fantasy 的 Freefall 风格鼠标效果\n- 打开 Sky Fantasy 胶囊后，鼠标换成蓝色渐变水滴（取自 Freefall 的 DropShape），带白色描边 / 外发光与斜向高光；移动时有贝塞尔飞弧、渐隐拖尾，点击时有蓝色圆环涟漪。\n- 效果层独立：只影响 Sky Fantasy，AI 助手 / 自动化 / 工作流的原有光标遮罩、执行逻辑与升级链路均不变。\n\n### 修复：鼠标落点偏移\n- 图标尖端、真实光标、AI 点击点、飞行终点、拖尾与涟漪统一到同一坐标系，热点精确对齐；旋转与缩放也绕尖端进行。\n- 覆盖层原点改用窗口实际内容区原点，避免透明窗口被限制到工作区后整体上下偏移。\n- 截图坐标按 Freefall `Mapping.toGlobal` 取像素中心（+0.5）、分轴按 points 换算并保留 0.1pt 精度，查询链路同步改为严格互逆。\n- 点击即时同点出圈；Sky Fantasy 激活期间忽略 ComputerUse 动作间隙的隐藏事件，蓝色光标常驻，不再露出黑色箭头遮罩。",
+  "pubDate": "2026-12-20T23:15:59+08:00",
+  "dmgUrl": "https://github.com/ddxmu/AI-Copilot/releases/download/v0.12.22/AI.Copilot-0.12.22-arm64.dmg",
+  "sha256": "0589596d5a712c5643ca904d7e44de54e21dea3b57af468293b783d7504abef2",
+  "patchUrl": "https://github.com/ddxmu/AI-Copilot/releases/download/v0.12.22/AI.Copilot-0.12.22.zip",
+  "patchSha256": "ca06ec6b447bae8dfc3ff6cd9c9849339c07e81cf65d982b96b22d50aefe8688",
   "deltas": [
     {
-      "from": "0.12.20",
-      "url": "https://github.com/ddxmu/AI-Copilot/releases/download/v0.12.21/AI.Copilot-0.12.21.zip",
-      "sha256": "436da9ebca526cc8d499d03dab38d5ef9069c5d5f4cfd6fda35869785adc210e"
+      "from": "0.12.21",
+      "url": "https://github.com/ddxmu/AI-Copilot/releases/download/v0.12.22/AI.Copilot-0.12.22.zip",
+      "sha256": "ca06ec6b447bae8dfc3ff6cd9c9849339c07e81cf65d982b96b22d50aefe8688"
     }
   ]
 }
