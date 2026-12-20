@@ -18,10 +18,16 @@ html, body {
   position: absolute;
   top: 0; left: 50%;
   transform: translateX(-50%);
-  width: 84px; height: 76px;
+  width: 82px; height: 82px;
   pointer-events: none;
-  filter: drop-shadow(0 4px 10px rgba(90, 145, 220, 0.28));
+  filter: drop-shadow(0 4px 10px rgba(90, 145, 220, 0.18));
   transition: transform 0.35s ease;
+}
+.aibot-buddy img {
+  display: block;
+  width: 100%; height: 100%;
+  object-fit: contain;
+  -webkit-user-drag: none;
 }
 .aibot-buddy.listening { animation: float 1.6s ease-in-out infinite; }
 .aibot-buddy.busy { animation: float 2.4s ease-in-out infinite; }
