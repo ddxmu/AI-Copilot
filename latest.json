@@ -1,16 +1,16 @@
 {
-  "version": "0.12.20",
-  "notes": "### 新增：Sky Fantasy（语音操控电脑）\n- 侧栏「自动化」下方新增「Sky Fantasy」（鼠标图标），点击即在屏幕上方显示悬浮胶囊：云朵吉祥物 + 状态文字 + 麦克风 / 停止按钮，右上角可关闭。\n- 点麦克风说话 → 录音自动结束并转写 → AI Copilot 当前激活的模型看屏幕截图并输出操作命令 → 由内置 Computer Use 执行鼠标移动、点击 / 双击 / 右键、滚动、打字、快捷键等；最多 3 轮、每轮 6 条命令，执行中可随时停止。\n- 零额外配置：模型直接取「AI 设置 → AI 配置」里选中的那个，语音直接复用现有语音识别（在线 STT 配置不完整时自动使用 macOS 本地离线听写，不加载任何语音模型），Computer Use 未开启时自动开启。\n- 取 Freefall 源码中「截图 → 模型出行命令 → 执行」这一段核心思路做简化内嵌实现，不安装外部程序、不新增配置页、不影响既有功能与升级链路。",
-  "pubDate": "2026-12-20T17:58:52+08:00",
-  "dmgUrl": "https://github.com/ddxmu/AI-Copilot/releases/download/v0.12.20/AI.Copilot-0.12.20-arm64.dmg",
-  "sha256": "0a349a7da3eb75ce7f94c9aa49cbb663f44ffcad6ca604b4d946d573d5db8850",
-  "patchUrl": "https://github.com/ddxmu/AI-Copilot/releases/download/v0.12.20/AI.Copilot-0.12.20.zip",
-  "patchSha256": "2149340dfe6e5d64c4bdec5e7e9abd9d7ad7f24577208701291b395f7d66e79d",
+  "version": "0.12.21",
+  "notes": "### 优化：Sky Fantasy 悬浮胶囊吉祥物\n- 胶囊上方原本手绘的云朵 SVG 换成淡蓝云朵＋深色指针的图标（透明 PNG，256×256，随包内置），听写中和执行中的浮动动画保留。\n- 侧栏图标、语音识别链路、模型调用与鼠标键盘自动化逻辑均不变，无需额外配置。",
+  "pubDate": "2026-12-20T18:06:41+08:00",
+  "dmgUrl": "https://github.com/ddxmu/AI-Copilot/releases/download/v0.12.21/AI.Copilot-0.12.21-arm64.dmg",
+  "sha256": "e6ffd8896e9b79ec9bac5fce0d4f63c12eb1e7048358894ff998e7f2ade81104",
+  "patchUrl": "https://github.com/ddxmu/AI-Copilot/releases/download/v0.12.21/AI.Copilot-0.12.21.zip",
+  "patchSha256": "436da9ebca526cc8d499d03dab38d5ef9069c5d5f4cfd6fda35869785adc210e",
   "deltas": [
     {
-      "from": "0.12.19",
-      "url": "https://github.com/ddxmu/AI-Copilot/releases/download/v0.12.20/AI.Copilot-0.12.20.zip",
-      "sha256": "2149340dfe6e5d64c4bdec5e7e9abd9d7ad7f24577208701291b395f7d66e79d"
+      "from": "0.12.20",
+      "url": "https://github.com/ddxmu/AI-Copilot/releases/download/v0.12.21/AI.Copilot-0.12.21.zip",
+      "sha256": "436da9ebca526cc8d499d03dab38d5ef9069c5d5f4cfd6fda35869785adc210e"
     }
   ]
 }
