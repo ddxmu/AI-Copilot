@@ -158,6 +158,8 @@ contextBridge.exposeInMainWorld('api', {
   onUpdateStage: (cb) => ipcRenderer.on('update-stage', (_e, s) => cb(s)),
   onUpdateError: (cb) => ipcRenderer.on('update-error', (_e, m) => cb(m)),
   clearUpdateCache: () => ipcRenderer.invoke('clear-update-cache'),
+  // Sky Fantasy（屏幕上方悬浮胶囊，语音 → 当前模型 → 电脑操作）
+  openAiBot: () => ipcRenderer.invoke('aibot-open'),
   // 自动化工作流（独立窗口，ComfyUI 风格节点画布）
   openWorkflowWindow: () => ipcRenderer.invoke('workflow-open'),
   workflowFlowsGet: () => ipcRenderer.invoke('workflow-flows-get'),
@@ -190,4 +192,12 @@ contextBridge.exposeInMainWorld('api', {
   cursorAction: (cb) => ipcRenderer.on('cursor-action', (_e, d) => cb(d)),
   cursorShow: (cb) => ipcRenderer.on('cursor-show', () => cb()),
   cursorHide: (cb) => ipcRenderer.on('cursor-hide', () => cb()),
+  // Freefall 独立模块：配置 / 安装 / 开启关闭（默认关闭且不安装）
+  ffGet: () => ipcRenderer.invoke('ff-get'),
+  ffSave: (cfg) => ipcRenderer.invoke('ff-save', cfg),
+  ffInstall: (cfg) => ipcRenderer.invoke('ff-install', cfg),
+  ffLaunch: (opts) => ipcRenderer.invoke('ff-launch', opts),
+  ffStop: () => ipcRenderer.invoke('ff-stop'),
+  ffPickPath: (kind) => ipcRenderer.invoke('ff-pick-path', kind),
+  onFfProgress: (cb) => ipcRenderer.on('ff-progress', (_e, d) => cb(d)),
 });

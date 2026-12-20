@@ -22,6 +22,9 @@
         <button class="nav-item has-tip" data-panel="workflow" data-tip="用节点连线搭建可复用的自动化流程（独立窗口）">
           <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="9" width="6" height="6" rx="1.5"/><rect x="15" y="3" width="6" height="5" rx="1.5"/><rect x="15" y="16" width="6" height="5" rx="1.5"/><path d="M9 12c3 0 2.5-7 6-7"/><path d="M9 12c3 0 2.5 7 6 7"/></svg></span>自动化
         </button>
+        <button class="nav-item has-tip" data-panel="aibot" data-tip="Sky Fantasy：屏幕上方悬浮胶囊，点麦克风说话即可操作电脑（使用当前已配置的模型与语音）">
+          <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="5.5"/><path d="M6.5 9.5h11"/><path d="M12 2.5v7"/></svg></span>Sky Fantasy
+        </button>
         <button class="nav-item has-tip" data-panel="schedule" data-tip="定时让 AI 自动执行任务（独立窗口）">
           <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><polyline points="12 7.5 12 12 15.5 14"/></svg></span>定时任务
         </button>
@@ -788,6 +791,92 @@
             <div id="ppt-result-summary" class="result-summary"></div>
             <ul id="ppt-result-list" class="result-list"></ul>
           </div>
+        </div>
+      </section>
+
+      <!-- Freefall 独立模块（默认关闭、不安装） -->
+      <section id="panel-freefall" class="panel">
+        <header class="panel-header">
+          <h1>Freefall</h1>
+          <p class="hint">独立模块，与 AI 助手、自动化、MCP 分开。默认<b>关闭且不安装</b>：先在这里选好 AI Copilot 已配置的模型，点「安装」编译中文版 Freefall，再点「开启」启动。运行时只调用你选的模型。</p>
+        </header>
+
+        <div class="card">
+          <div class="card-title-row">
+            <h2>运行状态 <span id="ff-state-badge" class="ff-badge">未安装</span></h2>
+            <label class="switch" title="开启后启动 Freefall，关闭则停止">
+              <input type="checkbox" id="ff-enabled" />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <p class="hint" id="ff-state-detail" style="margin:2px 0 12px">正在读取状态…</p>
+          <div class="btn-group" style="flex-wrap:wrap;gap:8px">
+            <button id="ff-install-btn" class="btn">⬇ 安装 Freefall（中文版）</button>
+            <button id="ff-launch-btn" class="btn primary">▶ 开启</button>
+            <button id="ff-stop-btn" class="btn">⏹ 关闭</button>
+            <button id="ff-refresh-btn" class="btn ghost small">↻ 刷新状态</button>
+          </div>
+          <p id="ff-msg" class="hint" style="margin-top:10px"></p>
+          <pre id="ff-log" class="ff-log"></pre>
+        </div>
+
+        <div class="card" style="margin-top:14px">
+          <h2>模型配置</h2>
+          <p class="hint" style="margin:4px 0 12px">模型列表来自「AI 设置 → AI配置」，密钥只从那里读取、不在本模块重复填写，也不会写进磁盘。Freefall 启动时按你选的模型生成配置。</p>
+          <div class="form-grid">
+            <div class="form-cell">
+              <label>规划模型（看屏幕、下指令）</label>
+              <select id="ff-planner"></select>
+              <div class="field-hint">需支持图片输入；对应 freefall 的 provider</div>
+            </div>
+            <div class="form-cell">
+              <label>决策模型（快速判断 / 安全门）</label>
+              <select id="ff-decider"></select>
+              <div class="field-hint">「离线启发式」不额外调用模型，最省</div>
+            </div>
+          </div>
+          <div class="form-cell" style="margin-top:14px">
+            <label>语音识别语言</label>
+            <select id="ff-stt-lang">
+              <option value="zh">中文</option>
+              <option value="en">English</option>
+              <option value="ja">日本語</option>
+              <option value="ko">한국어</option>
+              <option value="es">Español</option>
+              <option value="fr">Français</option>
+              <option value="de">Deutsch</option>
+            </select>
+            <div class="field-hint">只传给语音识别，不下载或加载任何本地语音模型</div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:14px">
+          <h2>安装与路径</h2>
+          <p class="hint" style="margin:4px 0 12px">点「安装」会从 GitHub 克隆 freefall、应用内置中文文案并用 <code>make app</code> 编译，全部由你手动触发；默认路径为 <code>~/Developer/freefall</code>。</p>
+          <div class="form-grid">
+            <div class="form-cell">
+              <label>安装目录</label>
+              <div class="param-input-row">
+                <input id="ff-install-dir" type="text" placeholder="~/Developer/freefall" />
+                <button type="button" id="ff-pick-dir" class="btn small">浏览…</button>
+              </div>
+            </div>
+            <div class="form-cell">
+              <label>Freefall.app 路径（安装后自动填）</label>
+              <div class="param-input-row">
+                <input id="ff-app-path" type="text" placeholder="安装后自动填写" />
+                <button type="button" id="ff-pick-app" class="btn small">浏览…</button>
+              </div>
+            </div>
+          </div>
+          <div class="form-cell" style="margin-top:14px">
+            <label>freefall 可执行文件（安装后自动填）</label>
+            <input id="ff-bin" type="text" placeholder="安装后自动填写" />
+          </div>
+          <label style="margin-top:12px;display:flex;align-items:center;gap:8px;font-weight:400">
+            <input id="ff-chinese" type="checkbox" checked style="width:auto" /> 安装时编译中文版界面
+          </label>
+          <p class="hint" style="margin-top:10px">首次打开 Freefall 需在「系统设置 › 隐私与安全性」把<b>屏幕录制、辅助功能、麦克风</b>授给 Freefall.app 本身；授完屏幕录制要重新打开一次。</p>
         </div>
       </section>
 

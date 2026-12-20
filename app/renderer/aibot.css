@@ -1,0 +1,112 @@
+/* AI Bot 悬浮胶囊：屏幕上方、透明置顶、浅色现代风 */
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0;
+  width: 360px; height: 128px;
+  background: transparent;
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.aibot-root {
+  position: relative;
+  width: 360px; height: 128px;
+  -webkit-app-region: drag;
+}
+.aibot-buddy {
+  position: absolute;
+  top: 0; left: 50%;
+  transform: translateX(-50%);
+  width: 84px; height: 76px;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 10px rgba(90, 145, 220, 0.28));
+  transition: transform 0.35s ease;
+}
+.aibot-buddy.listening { animation: float 1.6s ease-in-out infinite; }
+.aibot-buddy.busy { animation: float 2.4s ease-in-out infinite; }
+@keyframes float {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50% { transform: translateX(-50%) translateY(-4px); }
+}
+
+.aibot-pill {
+  position: absolute;
+  top: 62px; left: 50%;
+  transform: translateX(-50%);
+  height: 56px;
+  min-width: 270px;
+  max-width: 340px;
+  padding: 0 8px 0 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid rgba(214, 222, 236, 0.9);
+  border-radius: 30px;
+  box-shadow: 0 6px 22px rgba(30, 55, 100, 0.16), 0 1px 3px rgba(30, 55, 100, 0.08);
+  -webkit-app-region: no-drag;
+}
+.aibot-status {
+  flex: 1;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: #1c2330;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.aibot-status.error { color: #d64545; font-size: 14px; font-weight: 500; }
+.aibot-status.done { color: #27855b; }
+
+.aibot-wave {
+  width: 64px; height: 28px;
+  display: none;
+  flex: none;
+}
+.aibot-wave.on { display: block; }
+
+.aibot-main {
+  -webkit-app-region: no-drag;
+  flex: none;
+  width: 40px; height: 40px;
+  border: none;
+  border-radius: 50%;
+  background: #111318;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.2s ease;
+}
+.aibot-main:hover { transform: scale(1.06); background: #2b3040; }
+.aibot-main:active { transform: scale(0.94); }
+.aibot-main .icon-stop { display: none; }
+.aibot-main.listening { background: #d64545; }
+.aibot-main.listening .icon-mic { display: none; }
+.aibot-main.listening .icon-stop { display: block; }
+.aibot-main.busy .icon-mic { display: none; }
+.aibot-main.busy .icon-stop { display: block; }
+.aibot-main.busy { background: #2f6fed; }
+
+.aibot-close {
+  -webkit-app-region: no-drag;
+  position: absolute;
+  top: 66px; right: 12px;
+  width: 20px; height: 20px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(120, 132, 155, 0.16);
+  color: #66718a;
+  font-size: 15px;
+  line-height: 18px;
+  text-align: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.aibot-root:hover .aibot-close { opacity: 1; }
+.aibot-close:hover { background: rgba(120, 132, 155, 0.3); }

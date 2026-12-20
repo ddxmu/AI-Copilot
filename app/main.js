@@ -17,6 +17,7 @@ const sessionEvents = require('./session-events');
 const petWindow = require('./pet-window');
 const workflowWindow = require('./workflow-window');
 const scheduleWindow = require('./schedule-window');
+const aibotWindow = require('./aibot-window');
 
 // 内置 Computer Use MCP 子进程：本进程以 --run-computer-use 启动时，不创建窗口，
 // 直接作为 MCP stdio 服务器运行（模拟鼠标/键盘操作电脑）。由 mcp.js 以
@@ -255,6 +256,8 @@ app.whenReady().then(() => {
   workflowWindow.init();
   // 定时任务（独立窗口 + 后台调度器）：到点自动跑 AI 任务
   scheduleWindow.init();
+  // Sky Fantasy：屏幕上方悬浮胶囊，语音 → 当前模型 → 电脑操作（不自动打开，点侧栏才显示）
+  aibotWindow.init();
   // 启动静默检查更新（仅在有新版本时通知渲染进程，不自动下载）
   checkUpdatesInBackground(true);
   // 空闲定时检查更新（每 10 分钟自动查询一次 GitHub）
@@ -2346,6 +2349,7 @@ app.on('before-quit', () => {
   try { petWindow.close(); } catch (e) { /* ignore */ }
   try { workflowWindow.close(); } catch (e) { /* ignore */ }
   try { scheduleWindow.close(); } catch (e) { /* ignore */ }
+  try { aibotWindow.close(); } catch (e) { /* ignore */ }
   try {
     if (cursorOverlay && !cursorOverlay.isDestroyed()) cursorOverlay.destroy();
     cursorOverlay = null;
@@ -3105,3 +3109,21 @@ ipcMain.handle('ai-voice-stt', async (_e, { audioBase64, mime, config }) => {
     return { ok: false, error: err && err.message ? err.message : String(err) };
   }
 });
+
+/* ---------------- Freefall 独立模块（默认关闭、不安装） ---------------- */
+// 与 AI 助手 / MCP 完全分开：只读 AI Copilot 已配置的模型，用户点「安装 / 开启」才动手。
+const freefallRunner = require('./freefall-runner');
+
+ipcMain.handle('ff-get', () => freefallRunner.getStatus());
+ipcMain.handle('ff-save', (_e, cfg) => {
+  try { return { ok: true, config: freefallRunner.setConfig(cfg) }; }
+  catch (e) { return { ok: false, error: e && e.message ? e.message : String(e) }; }
+});
+ipcMain.handle('ff-install', async (event, cfg) => {
+  return await freefallRunner.install(cfg, (line) => {
+    try { event.sender.send('ff-progress', { line }); } catch (e) { /* 窗口已关闭 */ }
+  });
+});
+ipcMain.handle('ff-launch', async (_e, opts) => await freefallRunner.launch(opts));
+ipcMain.handle('ff-stop', () => freefallRunner.stop());
+ipcMain.handle('ff-pick-path', (_e, kind) => freefallRunner.pickPath(kind));

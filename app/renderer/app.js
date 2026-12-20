@@ -53,6 +53,11 @@ document.querySelectorAll('.nav-item').forEach((btn) => {
       window.api.openWorkflowWindow();
       return;
     }
+    // Sky Fantasy：打开屏幕上方悬浮胶囊，主界面不切换面板
+    if (btn.dataset.panel === 'aibot') {
+      window.api.openAiBot();
+      return;
+    }
     // 定时任务：打开独立的「定时任务」窗口，主界面不切换面板
     if (btn.dataset.panel === 'schedule') {
       window.api.openScheduleWindow();
@@ -7645,3 +7650,161 @@ if (btnNewChat) {
 loadChats();
 // 规则状态同步给主进程（供智能体使用）
 window.api.syncRules(state.rules);
+
+/* ================= Freefall 独立模块（默认关闭、不安装） ================= */
+/* 只调用 AI Copilot 已配置的模型；与 AI 助手 / 自动化 / MCP 完全分开。 */
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const el = {
+    badge: $('ff-state-badge'), detail: $('ff-state-detail'), enabled: $('ff-enabled'),
+    planner: $('ff-planner'), decider: $('ff-decider'), sttLang: $('ff-stt-lang'),
+    installDir: $('ff-install-dir'), appPath: $('ff-app-path'), bin: $('ff-bin'),
+    chinese: $('ff-chinese'), msg: $('ff-msg'), log: $('ff-log'),
+    installBtn: $('ff-install-btn'), launchBtn: $('ff-launch-btn'),
+    stopBtn: $('ff-stop-btn'), refreshBtn: $('ff-refresh-btn'),
+  };
+  if (!el.planner || !window.api.ffGet) return;
+  let cur = null;
+  let busy = false;
+
+  function log(line) {
+    const t = String(line == null ? '' : line);
+    if (!t) return;
+    const lines = (el.log.textContent || '').split('\n').filter(Boolean);
+    lines.push(t);
+    el.log.textContent = lines.slice(-160).join('\n');
+    el.log.scrollTop = el.log.scrollHeight;
+  }
+  function msg(text, bad) {
+    el.msg.textContent = text || '';
+    el.msg.style.color = bad ? 'var(--danger)' : 'var(--text-dim)';
+    if (text) log((bad ? '✗ ' : '• ') + text);
+  }
+  function collect() {
+    return {
+      enabled: !!el.enabled.checked,
+      plannerId: el.planner.value || '',
+      deciderId: el.decider.value || '__local__',
+      sttLanguage: el.sttLang.value || 'zh',
+      installDir: el.installDir.value.trim() || '~/Developer/freefall',
+      appPath: el.appPath.value.trim(),
+      bin: el.bin.value.trim(),
+    };
+  }
+  function opt(value, label, selected) {
+    const o = document.createElement('option');
+    o.value = value; o.textContent = label;
+    if (selected) o.selected = true;
+    return o;
+  }
+  function fillModels(models, cfg) {
+    const list = models || [];
+    el.planner.innerHTML = '';
+    el.decider.innerHTML = '';
+    if (!list.length) {
+      el.planner.appendChild(opt('', '（请先在「AI 设置 → AI配置」添加模型）', true));
+      el.decider.appendChild(opt('__local__', '离线启发式（不调用模型）', true));
+      return;
+    }
+    const active = list.find((m) => m.active);
+    const pid = cfg.plannerId || (active ? active.id : list[0].id);
+    list.forEach((m) => el.planner.appendChild(opt(m.id, `${m.name} · ${m.model || '未选模型'}`, m.id === pid)));
+    el.decider.appendChild(opt('__local__', '离线启发式（不调用模型）', false));
+    el.decider.appendChild(opt('__same__', '跟随规划模型', false));
+    list.forEach((m) => el.decider.appendChild(opt(m.id, `${m.name} · ${m.model || '未选模型'}`, false)));
+    el.decider.value = cfg.deciderId || '__local__';
+  }
+  function render(st) {
+    cur = st;
+    const cfg = st.config || {};
+    el.enabled.checked = !!cfg.enabled;
+    el.installDir.value = cfg.installDir || '~/Developer/freefall';
+    el.appPath.value = cfg.appPath || '';
+    el.bin.value = cfg.bin || '';
+    el.sttLang.value = cfg.sttLanguage || 'zh';
+    fillModels(st.models, cfg);
+    const installed = !!st.installed;
+    const running = !!st.running;
+    el.badge.textContent = running ? '运行中' : (installed ? (cfg.enabled ? '已开启' : '已安装 · 已关闭') : '未安装');
+    el.badge.className = 'ff-badge' + (running ? ' on' : (installed ? '' : ' off'));
+    const picked = (st.models || []).find((m) => m.id === (cfg.plannerId || (st.models || []).find((x) => x.active)?.id));
+    const bits = [];
+    bits.push(installed ? `已安装：${st.paths.appPath}` : '尚未安装（点「安装 Freefall」开始）');
+    if (picked) bits.push(`当前模型：${picked.name} · ${picked.model}`);
+    if (st.brain && st.brain.socket) bits.push('brain 已在运行');
+    if (st.readiness && Array.isArray(st.readiness.problems) && st.readiness.problems.length) {
+      bits.push('待处理权限/设置：' + st.readiness.problems.join('、'));
+    }
+    el.detail.textContent = bits.join('　|　');
+    el.installBtn.disabled = !!(busy || st.installRunning);
+    el.launchBtn.disabled = !!busy;
+  }
+  async function load() {
+    try {
+      const st = await window.api.ffGet();
+      if (st && st.ok !== false) render(st);
+      else msg((st && st.error) || '读取状态失败', true);
+    } catch (e) { msg('读取状态失败：' + (e && e.message ? e.message : String(e)), true); }
+  }
+  async function save() {
+    try { return await window.api.ffSave(collect()); }
+    catch (e) { return { ok: false, error: e && e.message ? e.message : String(e) }; }
+  }
+  async function doInstall() {
+    if (busy) return;
+    busy = true; el.installBtn.disabled = true;
+    const cfg = collect();
+    msg('开始安装：克隆源码 → 应用中文文案 → make app 编译（首次可能几分钟，别关窗口）');
+    try {
+      const s = await save();
+      if (!s.ok) throw new Error(s.error || '保存配置失败');
+      const r = await window.api.ffInstall({ ...cfg, chinese: !!el.chinese.checked });
+      msg(r.ok ? `✅ 安装完成：${r.appPath || ''}` : (r.error || '安装失败'), !r.ok);
+    } catch (e) { msg('安装出错：' + (e && e.message ? e.message : String(e)), true); }
+    finally { busy = false; await load(); }
+  }
+  async function doLaunch(restart) {
+    if (busy) return;
+    busy = true;
+    const cfg = collect();
+    try {
+      const s = await save();
+      if (!s.ok) throw new Error(s.error || '保存配置失败');
+      const r = await window.api.ffLaunch({ ...cfg, restart: !!restart });
+      if (!r.ok) {
+        if (r.alreadyRunning) msg(r.error + '（或点「关闭」后再开启）', false);
+        else msg(r.error || '开启失败', true);
+        return;
+      }
+      el.enabled.checked = true;
+      await window.api.ffSave(collect());
+      msg(`✅ 已开启：模型 ${r.modelName}，provider ${r.provider}，decider ${r.decider}`);
+    } catch (e) { msg('开启出错：' + (e && e.message ? e.message : String(e)), true); }
+    finally { busy = false; await load(); }
+  }
+  async function doStop() {
+    try {
+      const r = await window.api.ffStop();
+      el.enabled.checked = false;
+      await window.api.ffSave(collect());
+      msg(r.ok ? '已关闭 Freefall' : (r.error || '未由本模块启动，请在 Freefall 菜单栏自行退出'), !r.ok);
+    } catch (e) { msg('关闭出错：' + (e && e.message ? e.message : String(e)), true); }
+    await load();
+  }
+
+  el.installBtn.addEventListener('click', doInstall);
+  el.launchBtn.addEventListener('click', () => doLaunch(false));
+  el.stopBtn.addEventListener('click', doStop);
+  el.refreshBtn.addEventListener('click', () => { msg(''); load(); });
+  el.enabled.addEventListener('change', () => { if (el.enabled.checked) doLaunch(false); else doStop(); });
+  $('ff-pick-dir').addEventListener('click', async () => {
+    const r = await window.api.ffPickPath('dir');
+    if (r && r.ok) el.installDir.value = r.path;
+  });
+  $('ff-pick-app').addEventListener('click', async () => {
+    const r = await window.api.ffPickPath('app');
+    if (r && r.ok) el.appPath.value = r.path;
+  });
+  try { window.api.onFfProgress((d) => { if (d && d.line) log(d.line); }); } catch (e) { /* ignore */ }
+  load();
+})();
