@@ -18,6 +18,7 @@ const petWindow = require('./pet-window');
 const workflowWindow = require('./workflow-window');
 const scheduleWindow = require('./schedule-window');
 const aibotWindow = require('./aibot-window');
+const sfCursor = require('./sf-cursor');
 
 // 内置 Computer Use MCP 子进程：本进程以 --run-computer-use 启动时，不创建窗口，
 // 直接作为 MCP stdio 服务器运行（模拟鼠标/键盘操作电脑）。由 mcp.js 以
@@ -103,6 +104,13 @@ function showCursorOverlay() {
 
 function handleCursorMessage(msg) {
   if (!msg || !msg.t) return;
+  // Sky Fantasy 执行期间由专属覆盖层接管（Freefall 风格飞行/拖尾/涟漪），全局遮罩不叠加
+  if (sfCursor.forward(msg)) {
+    try {
+      if (cursorOverlay && !cursorOverlay.isDestroyed() && cursorOverlay.isVisible()) cursorOverlay.hide();
+    } catch (e) { /* ignore */ }
+    return;
+  }
   switch (msg.t) {
     case 'move': showCursorOverlay(); sendCursorToOverlay('cursor-move', { x: msg.x, y: msg.y }); break;
     case 'down': showCursorOverlay(); sendCursorToOverlay('cursor-action', { a: 'down', x: msg.x, y: msg.y }); break;
@@ -2350,6 +2358,7 @@ app.on('before-quit', () => {
   try { workflowWindow.close(); } catch (e) { /* ignore */ }
   try { scheduleWindow.close(); } catch (e) { /* ignore */ }
   try { aibotWindow.close(); } catch (e) { /* ignore */ }
+  try { sfCursor.destroy(); } catch (e) { /* ignore */ }
   try {
     if (cursorOverlay && !cursorOverlay.isDestroyed()) cursorOverlay.destroy();
     cursorOverlay = null;

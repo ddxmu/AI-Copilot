@@ -6,6 +6,7 @@
 const { BrowserWindow, screen, ipcMain } = require('electron');
 const path = require('path');
 const runner = require('./aibot-runner');
+const sfCursor = require('./sf-cursor');
 
 const WIDTH = 360;
 const HEIGHT = 128;
@@ -54,10 +55,13 @@ function sendState(state) {
 function open() {
   const w = ensureWindow();
   if (!w.isVisible()) w.show();
+  // 胶囊打开即启用 Freefall 风格鼠标效果（独立模块，跟随真实光标）
+  try { sfCursor.setActive(true); } catch (e) { /* ignore */ }
   return true;
 }
 
 function close() {
+  try { sfCursor.setActive(false); } catch (e) { /* ignore */ }
   if (win && !win.isDestroyed()) { try { win.destroy(); } catch (e) { /* ignore */ } }
   win = null;
 }
@@ -68,7 +72,11 @@ function init() {
   ipcMain.handle('aibot-open', () => open());
   ipcMain.handle('aibot-close', () => { close(); return true; });
   ipcMain.handle('aibot-status', () => runner.getStatus());
-  ipcMain.handle('aibot-run', async (_e, text) => await runner.run(text, sendState));
+  ipcMain.handle('aibot-run', async (_e, text) => {
+    // 效果层随胶囊生命周期常驻，任务期间保持激活，不改执行逻辑
+    try { sfCursor.setActive(true); } catch (e) { /* ignore */ }
+    return runner.run(text, sendState);
+  });
   ipcMain.handle('aibot-stop', () => runner.stop());
 }
 

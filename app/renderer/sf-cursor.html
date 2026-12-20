@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sky Fantasy Cursor</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: transparent; -webkit-app-region: no-drag; }
+    #trail { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+
+    /* Freefall BuddyViews.swift / BuddyView：28pt 的 Drop，尖端 (3,3) 是 hotspot */
+    #buddy {
+      position: absolute; left: 0; top: 0;
+      width: 28px; height: 28px;
+      pointer-events: none;
+      will-change: transform, opacity;
+      transform-origin: 10.7143% 10.7143%;   /* 尖端 (3,3)：旋转/缩放都绕 hotspot，落点不飘 */
+      opacity: 0;
+      transition: opacity 0.18s ease;
+      /* 白色外发光 + 蓝色投影，对应 BuddyView.glow(idle) 的蓝色版 */
+      filter: drop-shadow(0 0 3px rgba(255,255,255,0.95))
+              drop-shadow(0 0 6px rgba(255,255,255,0.65))
+              drop-shadow(0 4px 6px rgba(94, 155, 255, 0.40));
+    }
+
+    /* Freefall Overlay.swift：26pt 圆环，lineWidth 2，0.4→1.6 倍、0.7→0 透明度、0.6s 线性 */
+    .sf-ripple {
+      position: absolute;
+      width: 26px; height: 26px;
+      border: 2px solid rgb(94, 155, 255);
+      border-radius: 50%;
+      background: transparent;
+      pointer-events: none;
+      transform: translate(-50%, -50%) scale(0.4);
+      opacity: 0;
+      animation: sf-ripple 0.6s linear forwards;
+    }
+    @keyframes sf-ripple {
+      0%   { opacity: 0.7; transform: translate(-50%, -50%) scale(0.4); }
+      100% { opacity: 0;   transform: translate(-50%, -50%) scale(1.6); }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="trail"></canvas>
+  <svg id="buddy" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true">
+    <defs>
+      <!-- Theme.Gradient.body 的蓝色版：skyHi → Palette.sky(#5E9BFF) → skyDeep -->
+      <linearGradient id="sfDrop" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#8FBCFF"/>
+        <stop offset="0.5" stop-color="#5E9BFF"/>
+        <stop offset="1" stop-color="#3B74E8"/>
+      </linearGradient>
+      <!-- 上半部高光：白色斜向椭圆，对应 BuddyView 的 highlight -->
+      <linearGradient id="sfHi" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.72"/>
+        <stop offset="1" stop-color="#CFE3FF" stop-opacity="0.42"/>
+      </linearGradient>
+    </defs>
+    <!-- BuddyViews.swift / DropShape：尖端 (3,3)，圆心 (16,16) 半径 9 的大弧；蓝色渐变 + 白描边 -->
+    <path d="M3 3 L18.43 7.34 A9 9 0 1 1 7.34 18.43 Z"
+          fill="url(#sfDrop)" stroke="rgba(255,255,255,0.98)" stroke-width="2" stroke-linejoin="round"/>
+    <!-- 白色斜向高光椭圆 9x6，-45 度，中心 (12.5,12.5) -->
+    <ellipse cx="12.5" cy="12.5" rx="4.6" ry="3.1" fill="url(#sfHi)"
+             transform="rotate(-45 12.5 12.5)"/>
+  </svg>
+  <script>
+  /* 参数与算法逐行对应 Freefall 源码：
+   *   Theme.swift        Palette.canopy / Buddy.{size,tipToCenter,restOffset,flightDuration,
+   *                      arcLift,trailSamples,trailStep,maxTilt,breathPeriod}
+   *   Flight.swift        plan / easeInOutCubic / point / tangent / pose / trail
+   *   BuddyModel.swift    advance(pointer:) 弹簧、fly(to:)、落地 clickRipple
+   *   Overlay.swift       OverlayRootView 的 pose/center/涟漪绘制
+   */
+  (function () {
+    'use strict';
+    const SKY = '94, 155, 255';         // Theme.Palette.sky（蓝色版）
+    const SIZE = 28;                    // Theme.Buddy.size
+    const TIP = { x: 3, y: 3 };         // DropShape 尖端 = hotspot（Freefall Overlay.swift: tip.x - 3）
+    // 关键：尖端、真实光标、AI 点击点、飞行终点、拖尾、涟漪全部用同一坐标系，零偏移。
+    // 不用 Theme.Buddy.restOffset(24,20)：那是「陪伴者」停在光标右下的设计，
+    // 这里水滴就是鼠标本身，尖端必须精确落在光标/点击点上。
+    const REST = { x: 0, y: 0 };
+    const TRAIL_SAMPLES = 12;           // Theme.Buddy.trailSamples
+    const TRAIL_STEP = 0.022;           // Theme.Buddy.trailStep
+    const MAX_TILT = 40;                // Theme.Buddy.maxTilt
+    const BREATH_PERIOD = 3.6;          // Theme.Buddy.breathPeriod
+
+    const canvas = document.getElementById('trail');
+    const ctx = canvas.getContext('2d');
+    const buddy = document.getElementById('buddy');
+    let W = 0, H = 0;
+    function resize() {
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      W = window.innerWidth; H = window.innerHeight;
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    let pos = { x: -500, y: -500 };      // Drop 尖端（全局 Quartz 点）
+    let vel = { x: 0, y: 0 };
+    let pointer = { x: -500, y: -500 };
+    let flight = null;                   // Flight
+    let flightRipples = false;           // BuddyModel.flightRipples
+    let visible = false;                 // BuddyModel.visible
+    let ready = false;
+    let workingUntil = 0;                // state == .working：暂停 followPointer
+    let last = 0, lastMove = 0;
+
+    function easeInOutCubic(u) { return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; }
+    function progress(f, t) { return Math.min(Math.max((t - f.start) / f.dur, 0), 1); }
+    function point(f, e) {
+      const a = (1 - e) * (1 - e), b = 2 * (1 - e) * e, c = e * e;
+      return { x: a * f.s.x + b * f.c.x + c * f.t.x, y: a * f.s.y + b * f.c.y + c * f.t.y };
+    }
+    function tangent(f, e) {
+      return {
+        x: 2 * (1 - e) * (f.c.x - f.s.x) + 2 * e * (f.t.x - f.c.x),
+        y: 2 * (1 - e) * (f.c.y - f.s.y) + 2 * e * (f.t.y - f.c.y),
+      };
+    }
+    // Flight.plan：二次贝塞尔，控制点永远向屏幕上方拱
+    function plan(to) {
+      const now = performance.now() / 1000;
+      const s = { x: pos.x, y: pos.y };
+      const t = { x: to.x, y: to.y };
+      const dx = t.x - s.x, dy = t.y - s.y;
+      const d = Math.max(0.001, Math.hypot(dx, dy));
+      let nx = -dy / d, ny = dx / d;
+      if (ny > 0 || (ny === 0 && nx > 0)) { nx = -nx; ny = -ny; }
+      const lift = Math.min(d * 0.22, 110);
+      flight = {
+        s,
+        c: { x: (s.x + t.x) / 2 + nx * lift, y: (s.y + t.y) / 2 + ny * lift },
+        t,
+        dur: Math.min(Math.max(d / 900, 0.55), 1.2),
+        start: now,
+      };
+      flightRipples = false;  // 移动飞行不在落地时误画点击涟漪
+      workingUntil = now + flight.dur + 1.2;
+    }
+    // Flight.pose
+    function pose(f, now) {
+      const u = progress(f, now), e = easeInOutCubic(u), tan = tangent(f, e);
+      let angle = Math.atan2(tan.y, tan.x) * 180 / Math.PI + 135;
+      while (angle > 180) angle -= 360;
+      while (angle < -180) angle += 360;
+      const w = Math.sin(Math.PI * u);
+      return { p: point(f, e), tilt: Math.max(-MAX_TILT, Math.min(MAX_TILT, angle * w)), scale: 1 + 0.12 * w };
+    }
+    // Flight.trail
+    function trailOf(f, now) {
+      if (now >= f.start + f.dur) return [];
+      const out = [];
+      for (let i = 1; i <= TRAIL_SAMPLES; i++) {
+        const t = now - i * TRAIL_STEP;
+        if (t <= f.start) break;
+        const k = (i - 1) / (TRAIL_SAMPLES - 1);
+        out.push({ p: point(f, easeInOutCubic(Math.min(Math.max((t - f.start) / f.dur, 0), 1))),
+          size: 7 - 6 * k, alpha: 0.45 * (1 - k) });
+      }
+      return out;
+    }
+    // BuddyModel.clickRipple + OverlayRootView 的 26pt 圆环
+    function addRipple(x, y) {
+      if (x == null || y == null) return;
+      const r = document.createElement('div');
+      r.className = 'sf-ripple';
+      r.style.left = x + 'px';
+      r.style.top = y + 'px';
+      document.body.appendChild(r);
+      setTimeout(() => { try { r.remove(); } catch (e) {} }, 640);
+    }
+
+    function frame() {
+      const now = performance.now() / 1000;
+      const dt = last ? Math.min(0.05, now - last) : 1 / 60;
+      last = now;
+      let tilt = 0, scale = 1, trail = [], breath = 0, shake = 0;
+      if (flight) {
+        const q = pose(flight, now);
+        pos = q.p; tilt = q.tilt; scale = q.scale;
+        trail = trailOf(flight, now);
+        if (now >= flight.start + flight.dur) {
+          const landed = flight.t;
+          flight = null; vel = { x: 0, y: 0 };
+          // BuddyModel: clickRipple(at: f.end) —— 涟漪圆心就是飞行终点（点击点），不加中心偏移
+          if (flightRipples) addRipple(landed.x, landed.y);
+          flightRipples = false;
+        }
+      } else if (visible && ready && now > workingUntil) {
+        // BuddyModel.advance 的临界阻尼弹簧：k=120, damp=2*sqrt(k)*0.72
+        const target = { x: pointer.x + REST.x, y: pointer.y + REST.y };
+        const k = 120, damp = 2 * Math.sqrt(k) * 0.72;
+        vel.x += (k * (target.x - pos.x) - damp * vel.x) * dt;
+        vel.y += (k * (target.y - pos.y) - damp * vel.y) * dt;
+        pos.x += vel.x * dt;
+        pos.y += vel.y * dt;
+      }
+      if (visible && !flight && now - lastMove > 2) {
+        breath = (1 - Math.cos(2 * Math.PI * (now - lastMove - 2) / BREATH_PERIOD)) / 2;
+      }
+      scale *= 1 + 0.035 * breath;
+      buddy.style.transform = `translate3d(${pos.x - TIP.x}px, ${pos.y - TIP.y - 1.5 * breath + shake}px, 0) rotate(${tilt}deg) scale(${scale})`;
+      buddy.style.opacity = visible ? '1' : '0';
+      ctx.clearRect(0, 0, W, H);
+      for (const d of trail) {
+        ctx.beginPath();
+        // OverlayRootView: local(d.point)，拖尾沿 tip 轨迹，不加中心偏移
+        ctx.arc(d.p.x, d.p.y, Math.max(0.5, d.size / 2), 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${SKY}, ${d.alpha})`;
+        ctx.fill();
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+
+    if (window.api) {
+      // 真实系统光标：只更新 pointer，交给弹簧跟随（Freefall 的 followPointer）
+      window.api.cursorMove((d) => {
+        if (!d || d.x == null || d.y == null) return;
+        pointer = { x: d.x, y: d.y };
+        lastMove = performance.now() / 1000;
+        visible = true;
+        if (!ready) { ready = true; pos = { x: pointer.x + REST.x, y: pointer.y + REST.y }; }
+      });
+      // AI 动作：Freefall 的 fly(to:) 飞行 + 拖尾 + 落地涟漪
+      window.api.cursorAction((d) => {
+        if (!d) return;
+        if (d.a === 'fly') {
+          if (d.x == null || d.y == null) return;
+          visible = true;
+          if (!ready) { ready = true; pos = { x: d.x, y: d.y }; }
+          if (d.kind === 'click' || d.kind === 'down') {
+            // 真实点击已由 ComputerUse 发出：图标与涟漪必须同点、即时，不能等飞行落地
+            flight = null; flightRipples = false; vel = { x: 0, y: 0 };
+            pos = { x: d.x, y: d.y };
+            pointer = { x: d.x, y: d.y };
+            addRipple(d.x, d.y);
+            workingUntil = performance.now() / 1000 + 0.8;
+          } else {
+            plan({ x: d.x, y: d.y });
+          }
+        } else if (d.a === 'click' || d.a === 'down') {
+          addRipple(d.x, d.y);
+        }
+      });
+      window.api.cursorShow(() => { visible = true; });
+      window.api.cursorHide(() => { visible = false; flight = null; flightRipples = false; });
+    }
+  })();
+  </script>
+</body>
+</html>

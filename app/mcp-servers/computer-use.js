@@ -60,8 +60,9 @@ function sendCursor(t, x, y) {
   connectCursorSocket();
   if (!cursorSocketReady || !cursorSocket) return;
   const obj = { t };
-  if (x != null) obj.x = Math.round(x);
-  if (y != null) obj.y = Math.round(y);
+  // 与 target.cg 保持同一精度，别把显示坐标单独取整造成半点偏差
+  if (x != null) obj.x = Math.round(x * 10) / 10;
+  if (y != null) obj.y = Math.round(y * 10) / 10;
   try { cursorSocket.write(JSON.stringify(obj) + '\n'); } catch (e) {
     cursorSocketReady = false; cursorSocket = null;
   }
@@ -215,11 +216,14 @@ async function modelToTarget(modelX, modelY, display) {
   const idx = Math.max(1, parseInt(display, 10) || 1);
   const d = displays[idx - 1] || displays[0];
   const shot = computeShotSize(d.width, d.height);
-  const lx = modelX * shot.coordScale;
-  const ly = modelY * shot.coordScale;
+  // 按 Freefall Mapping.toGlobal：截图像素取中心 (x + 0.5)，按 points 换算，
+  // x/y 各用自己的分轴比例，结果保留 0.1pt 精度不取整（Retina 不用 backing pixels）。
+  // 真实 CGEvent、光标上报、涟漪标记全部只用这一个 cg，保证显示与执行同源。
+  const lx = (modelX + 0.5) * (d.width / shot.imgW);
+  const ly = (modelY + 0.5) * (d.height / shot.imgH);
   return {
     display: idx,
-    cg: { x: Math.round(d.originX + lx), y: Math.round(d.originY + ly) }, // CoreGraphics 全局坐标
+    cg: { x: Math.round((d.originX + lx) * 10) / 10, y: Math.round((d.originY + ly) * 10) / 10 }, // CoreGraphics 全局坐标
     logical: { x: lx, y: ly }, // 该显示器内逻辑点（相对显示器左上角）
   };
 }
@@ -974,8 +978,8 @@ result;`;
     const w = Number(p[4]); const h = Number(p[5]);
     if (![gx, gy, w, h].every(isFinite)) continue;
     // 控件中心（全局逻辑点）→ 该显示器图像坐标系；与 modelToTarget 严格互逆
-    const cx = (gx + w / 2 - d.originX) / shot.coordScale;
-    const cy = (gy + h / 2 - d.originY) / shot.coordScale;
+    const cx = (gx + w / 2 - d.originX) * (shot.imgW / d.width) - 0.5;
+    const cy = (gy + h / 2 - d.originY) * (shot.imgH / d.height) - 0.5;
     items.push({
       role: p[0], name: p[1],
       cx: Math.round(cx), cy: Math.round(cy),
